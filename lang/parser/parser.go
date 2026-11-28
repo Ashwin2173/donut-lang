@@ -66,12 +66,14 @@ func (p *Parser) scanFunctionDef() (*FunctionStatement, error) {
 	if err != nil {
 		return nil, p.fail("Expected a function name")
 	}
-	_, err = p.expectToken(t_openParen)
-	if err != nil {
+	if _, err = p.expectToken(t_openParen); err != nil {
 		return nil, p.fail("Expected '(' after the function name")
 	}
-	_, err = p.expectToken(t_closeParen)
+	arguments, err := p.scanFunctionArguments()
 	if err != nil {
+		return nil, err
+	}
+	if _, err = p.expectToken(t_closeParen); err != nil {
 		return nil, p.fail("Expected ')'")
 	}
 	returnType := "void"
@@ -90,9 +92,61 @@ func (p *Parser) scanFunctionDef() (*FunctionStatement, error) {
 	return &FunctionStatement{
 		Name:       name.Raw,
 		Body:       *body,
-		ReturnType: returnType,
+		Arguments:  arguments,
+		returnType: returnType,
 		line:       name.Line,
 	}, nil
+}
+
+func (p *Parser) scanFunctionArguments() ([]TypeExpression, error) {
+	args := []TypeExpression{}
+	token, isEnd := p.tokens.peek()
+	if isEnd || token.Type == t_closeParen {
+		return args, nil
+	}
+	for {
+		name, err := p.expectToken(t_identifier)
+		if err != nil {
+			return nil, err
+		}
+		arg, err := p.scanTypeExpression(name)
+		if err != nil {
+			return nil, err
+		}
+		args = append(args, *arg)
+		token, isEnd = p.tokens.peek()
+		if !isEnd && token.Type == t_comma {
+			p.tokens.next()
+			continue
+		}
+		return args, nil
+	}
+}
+
+func (p *Parser) scanTypeExpression(name Word) (*TypeExpression, error) {
+	arrayDepth := 0
+	for {
+		token, isEnd := p.tokens.next()
+		if isEnd {
+			return nil, p.fail("Expected a argument type; reached eof")
+		}
+		switch token.Type {
+		case t_identifier:
+			return &TypeExpression{
+				Name:       Identifier{Name: name.Raw, line: name.Line},
+				Type:       token.Raw,
+				ArrayDepth: arrayDepth,
+			}, nil
+		case t_openSquare:
+			if _, err := p.expectToken(t_closeSquare); err != nil {
+				return nil, err
+			}
+			arrayDepth++
+		default:
+			message := fmt.Sprintf("Expected an type identifier for '%s' arg", name.Raw)
+			return nil, p.fail(message)
+		}
+	}
 }
 
 func (p *Parser) scanBlockStatement() (*BlockStatement, error) {

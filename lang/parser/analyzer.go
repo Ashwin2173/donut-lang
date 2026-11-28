@@ -3,6 +3,7 @@ package parser
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"donut/lang"
 )
@@ -14,7 +15,6 @@ type Context struct {
 }
 
 func NewContext(function *FunctionStatement) *Context {
-
 	return &Context{
 		variableStack:   make([]map[string]*Variable, 0),
 		functionPointer: function,
@@ -45,8 +45,9 @@ func NewAnalyzer(filePath string, program Program) *Analyzer {
 }
 
 func (a *Analyzer) Analyze() error {
-	for _, fnStmt := range a.program.Functions {
-		if err := a.initFunctionAnalyzer(&fnStmt); err != nil {
+	for index := range a.program.Functions {
+		fnStmt := &a.program.Functions[index]
+		if err := a.initFunctionAnalyzer(fnStmt); err != nil {
 			return err
 		}
 		if err := a.handleStatement(&fnStmt.Body); err != nil {
@@ -58,15 +59,39 @@ func (a *Analyzer) Analyze() error {
 
 func (a *Analyzer) initFunctionAnalyzer(fnStmt *FunctionStatement) error {
 	a.context = NewContext(fnStmt)
-	expectedType, exists := a.typeRegister[a.context.functionPointer.ReturnType]
-	if exists {
+	if err := a.validateFnArgs(fnStmt); err != nil {
+		return err
+	}
+	returnType := a.context.functionPointer.returnType
+	if expectedType, exists := a.typeRegister[returnType]; exists {
 		a.context.functionReturnIndex = expectedType
+		fnStmt.FinalReturnType = parseType(returnType, 0)
 		return nil
 	}
 	return a.fail(
-		fmt.Sprintf("Unknown return Type '%s' at function '%s'", fnStmt.ReturnType, fnStmt.Name),
+		fmt.Sprintf("Unknown return Type '%s' for function '%s'", fnStmt.returnType, fnStmt.Name),
 		fnStmt.line,
 	)
+}
+
+func (a *Analyzer) validateFnArgs(fnStmt *FunctionStatement) error {
+	parsedArgs := make([]string, len(fnStmt.Arguments))
+	duplicates := make(map[string]struct{})
+	for i, arg := range fnStmt.Arguments {
+		name := arg.Name.Name
+		line := arg.Name.line
+		if _, exists := duplicates[name]; exists {
+			message := fmt.Sprintf("Reused argument name '%s' in function '%s'", name, fnStmt.Name)
+			return a.fail(message, line)
+		}
+		duplicates[name] = struct{}{}
+		if _, exists := a.typeRegister[arg.Type]; !exists {
+			return a.fail(fmt.Sprintf("Invalid Argument type for '%s' Argument", name), line)
+		}
+		parsedArgs[i] = parseType(arg.Type, arg.ArrayDepth)
+	}
+	fnStmt.FinalArguments = strings.Join(parsedArgs, "")
+	return nil
 }
 
 func (a *Analyzer) handleStatement(stmt Statement) error {

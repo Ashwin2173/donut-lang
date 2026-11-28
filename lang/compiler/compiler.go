@@ -2,6 +2,7 @@ package compiler
 
 import (
 	"donut/lang/parser"
+	"fmt"
 )
 
 const (
@@ -56,11 +57,14 @@ func (c Compiler) packBytes(context *Context, class *Class) []byte {
 func (c Compiler) getMethods(context *Context) []Method {
 	methods := make([]Method, len(c.program.Functions))
 	for i, function := range c.program.Functions {
-		code := NewCode(context, &function.Body)
+		descriptor := fmt.Sprintf("(%s)%s",
+			function.FinalArguments, function.FinalReturnType,
+		)
+		code := NewCode(context, uint16(len(function.Arguments)), &function.Body)
 		methods[i] = *NewMethod(context, Method{
 			AccessFlag: AccPublic | AccStatic,
 			Name:       function.Name,
-			Descriptor: parserfnDescriptors("([Ljava/lang/String;)", function.ReturnType),
+			Descriptor: descriptor,
 			Code:       *code,
 			Attributes: []string{},
 		})

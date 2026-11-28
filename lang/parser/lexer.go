@@ -24,6 +24,9 @@ var tokenGrammer = regexp.MustCompile(strings.Join([]string{
 	`(?P<t_closeBrace>\})`,
 	`(?P<t_openParan>\()`,
 	`(?P<t_closeParan>\))`,
+	`(?P<t_openSquare>\[)`,
+	`(?P<t_closeSquare>\])`,
+	`(?P<t_comma>\,)`,
 	`(?P<t_identifier>[A-Za-z_][A-Za-z0-9_]*)`,
 	`(?P<t_stringLit>"(?:\\.|[^"\\])*")`,
 	`(?P<t_floatLit>[0-9]+\.[0-9]+)`,
@@ -69,6 +72,9 @@ const (
 	t_closeBrace
 	t_openParen
 	t_closeParen
+	t_openSquare
+	t_closeSquare
+	t_comma
 	t_identifier
 	t_stringLit
 	t_floatLit
