@@ -60,7 +60,7 @@ func (c Compiler) getMethods(context *Context) []Method {
 		descriptor := fmt.Sprintf("(%s)%s",
 			function.FinalArguments, function.FinalReturnType,
 		)
-		code := NewCode(context, uint16(len(function.Arguments)), &function.Body)
+		code := NewCode(context, function.Arguments, &function.Body)
 		methods[i] = *NewMethod(context, Method{
 			AccessFlag: AccPublic | AccStatic,
 			Name:       function.Name,

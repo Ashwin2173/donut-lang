@@ -19,7 +19,6 @@ type Parser struct {
 
 func New(filePath, source string) *Parser {
 	tokens := Tokenize(source)
-	// fmt.Println("Tokens:", tokens)
 	return &Parser{
 		filePath: filePath,
 		tokens:   NewGenerator(tokens),
@@ -76,14 +75,13 @@ func (p *Parser) scanFunctionDef() (*FunctionStatement, error) {
 	if _, err = p.expectToken(t_closeParen); err != nil {
 		return nil, p.fail("Expected ')'")
 	}
-	returnType := "void"
+	returnType := &TypeExpression{Type: StringVoid, ArrayDepth: 0}
 	token, isEnd := p.tokens.peek()
 	if !isEnd && token.Type != t_openBrace {
-		returnToken, err := p.expectToken(t_identifier)
+		returnType, err = p.scanTypeExpression()
 		if err != nil {
 			return nil, err
 		}
-		returnType = returnToken.Raw
 	}
 	body, err := p.scanBlockStatement()
 	if err != nil {
@@ -93,13 +91,13 @@ func (p *Parser) scanFunctionDef() (*FunctionStatement, error) {
 		Name:       name.Raw,
 		Body:       *body,
 		Arguments:  arguments,
-		returnType: returnType,
+		returnType: *returnType,
 		line:       name.Line,
 	}, nil
 }
 
-func (p *Parser) scanFunctionArguments() ([]TypeExpression, error) {
-	args := []TypeExpression{}
+func (p *Parser) scanFunctionArguments() ([]ArgExpression, error) {
+	args := []ArgExpression{}
 	token, isEnd := p.tokens.peek()
 	if isEnd || token.Type == t_closeParen {
 		return args, nil
@@ -109,11 +107,14 @@ func (p *Parser) scanFunctionArguments() ([]TypeExpression, error) {
 		if err != nil {
 			return nil, err
 		}
-		arg, err := p.scanTypeExpression(name)
+		argType, err := p.scanTypeExpression()
 		if err != nil {
 			return nil, err
 		}
-		args = append(args, *arg)
+		args = append(args, ArgExpression{
+			Name: Identifier{Name: name.Raw, line: name.Line},
+			Type: *argType,
+		})
 		token, isEnd = p.tokens.peek()
 		if !isEnd && token.Type == t_comma {
 			p.tokens.next()
@@ -123,7 +124,7 @@ func (p *Parser) scanFunctionArguments() ([]TypeExpression, error) {
 	}
 }
 
-func (p *Parser) scanTypeExpression(name Word) (*TypeExpression, error) {
+func (p *Parser) scanTypeExpression() (*TypeExpression, error) {
 	arrayDepth := 0
 	for {
 		token, isEnd := p.tokens.next()
@@ -133,7 +134,6 @@ func (p *Parser) scanTypeExpression(name Word) (*TypeExpression, error) {
 		switch token.Type {
 		case t_identifier:
 			return &TypeExpression{
-				Name:       Identifier{Name: name.Raw, line: name.Line},
 				Type:       token.Raw,
 				ArrayDepth: arrayDepth,
 			}, nil
@@ -143,8 +143,7 @@ func (p *Parser) scanTypeExpression(name Word) (*TypeExpression, error) {
 			}
 			arrayDepth++
 		default:
-			message := fmt.Sprintf("Expected an type identifier for '%s' arg", name.Raw)
-			return nil, p.fail(message)
+			return nil, p.fail("Invalid Type Expression")
 		}
 	}
 }

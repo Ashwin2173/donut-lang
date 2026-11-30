@@ -35,11 +35,11 @@ func NewAnalyzer(filePath string, program Program) *Analyzer {
 		program:   program,
 		functions: make(map[string][]string),
 		typeRegister: map[string]TypeId{
-			"void":    TypeVoid,
-			"int":     TypeInt,
-			"float":   TypeFloat,
-			"boolean": TypeBoolean,
-			"string":  TypeString,
+			StringVoid:    TypeVoid,
+			StringInt:     TypeInt,
+			StringFloat:   TypeFloat,
+			StringBoolean: TypeBoolean,
+			StringString:  TypeString,
 		},
 	}
 }
@@ -63,13 +63,13 @@ func (a *Analyzer) initFunctionAnalyzer(fnStmt *FunctionStatement) error {
 		return err
 	}
 	returnType := a.context.functionPointer.returnType
-	if expectedType, exists := a.typeRegister[returnType]; exists {
+	if expectedType, exists := a.typeRegister[returnType.Type]; exists {
 		a.context.functionReturnIndex = expectedType
-		fnStmt.FinalReturnType = parseType(returnType, 0)
+		fnStmt.FinalReturnType = parseType(returnType.Type, returnType.ArrayDepth)
 		return nil
 	}
 	return a.fail(
-		fmt.Sprintf("Unknown return Type '%s' for function '%s'", fnStmt.returnType, fnStmt.Name),
+		fmt.Sprintf("Unknown return Type '%s' for function '%s'", fnStmt.returnType.Type, fnStmt.Name),
 		fnStmt.line,
 	)
 }
@@ -85,10 +85,10 @@ func (a *Analyzer) validateFnArgs(fnStmt *FunctionStatement) error {
 			return a.fail(message, line)
 		}
 		duplicates[name] = struct{}{}
-		if _, exists := a.typeRegister[arg.Type]; !exists {
+		if _, exists := a.typeRegister[arg.Type.Type]; !exists {
 			return a.fail(fmt.Sprintf("Invalid Argument type for '%s' Argument", name), line)
 		}
-		parsedArgs[i] = parseType(arg.Type, arg.ArrayDepth)
+		parsedArgs[i] = parseType(arg.Type.Type, arg.Type.ArrayDepth)
 	}
 	fnStmt.FinalArguments = strings.Join(parsedArgs, "")
 	return nil

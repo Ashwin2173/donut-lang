@@ -57,12 +57,12 @@ type Code struct {
 	LocalsPool  []uint16
 }
 
-func NewCode(context *Context, maxLocals uint16, body *parser.BlockStatement) *Code {
+func NewCode(context *Context, args []parser.ArgExpression, body *parser.BlockStatement) (code *Code) {
 	return &Code{
 		codeBlock: body,
 		cp:        context.cp,
 		stackSize: 255, // todo: unhardcode this
-		maxLocals: maxLocals,
+		maxLocals: uint16(len(args)),
 	}
 }
 

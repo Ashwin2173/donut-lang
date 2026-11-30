@@ -17,16 +17,20 @@ type ExpressionStatement struct {
 
 type FunctionStatement struct {
 	Name            string
-	Arguments       []TypeExpression
-	returnType      string
+	Arguments       []ArgExpression
+	returnType      TypeExpression
 	FinalReturnType string
 	FinalArguments  string
 	Body            BlockStatement
 	line            uint
 }
 
+type ArgExpression struct {
+	Name Identifier
+	Type TypeExpression
+}
+
 type TypeExpression struct {
-	Name       Identifier
 	Type       string
 	ArrayDepth int
 }

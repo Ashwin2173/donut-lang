@@ -10,6 +10,15 @@ const (
 	TypeBoolean
 )
 
+const (
+	StringUnknown string = "<unknown>"
+	StringVoid    string = "void"
+	StringInt     string = "int"
+	StringFloat   string = "float"
+	StringString  string = "string"
+	StringBoolean string = "boolean"
+)
+
 // expression operation
 const (
 	Uop_ineg ExpOpTypeId = iota

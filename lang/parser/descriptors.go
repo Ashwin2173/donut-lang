@@ -11,15 +11,15 @@ func parseType(rawType string, arrayDepth int) string {
 		arrayNotation = strings.Repeat("[", arrayDepth)
 	}
 	switch rawType {
-	case "void":
+	case StringVoid:
 		return arrayNotation + "V"
-	case "float":
+	case StringFloat:
 		return arrayNotation + "F"
-	case "int":
+	case StringInt:
 		return arrayNotation + "I"
-	case "bool":
+	case StringBoolean:
 		return arrayNotation + "Z"
-	case "string":
+	case StringString:
 		return arrayNotation + "Ljava/lang/String;"
 	default:
 		return fmt.Sprintf("%sL%s;", arrayNotation, rawType)
