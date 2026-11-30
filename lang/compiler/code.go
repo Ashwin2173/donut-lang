@@ -50,6 +50,7 @@ type Code struct {
 	codeBlock *parser.BlockStatement
 	cp        *ConstantPool
 
+	className string
 	stackSize uint16
 	maxLocals uint16
 
@@ -61,6 +62,7 @@ func NewCode(context *Context, args []parser.ArgExpression, body *parser.BlockSt
 	return &Code{
 		codeBlock: body,
 		cp:        context.cp,
+		className: context.ClassName,
 		stackSize: 255, // todo: unhardcode this
 		maxLocals: uint16(len(args)),
 	}
@@ -149,50 +151,63 @@ func (c *Code) compileWhileStmt(stmt *parser.WhileStatement) (bc ByteCode) {
 func (c *Code) compileExpression(expr parser.Expression) (bc ByteCode) {
 	switch expr := expr.(type) {
 	case *parser.UnaryExpression:
-		bc.dump(c.compileUnaryExpression(*expr))
+		bc.dump(c.compileUnaryExpression(expr))
 	case *parser.BinaryExpression:
-		bc.dump(c.compileBinaryExpression(*expr))
+		bc.dump(c.compileBinaryExpression(expr))
 	case *parser.AssignmentExpression:
-		bc.dump(c.compileAssignmentExpression(*expr))
+		bc.dump(c.compileAssignmentExpression(expr))
+	case *parser.BooleanLiteral:
+		bc.dump(c.compileBooleanLiteral(expr))
+	case *parser.IntegerLiteral:
+		bc.dump(c.compileIntegerLiteral(expr))
+	case *parser.Identifier:
+		bc.dump(c.compileIdentifierExpression(expr))
 	case *parser.StringLiteral:
-		stringIndex := c.cp.AddString(expr.Value)
-		bc.opLoadConstant(stringIndex)
+		bc.opLoadConstant(c.cp.AddString(expr.Value))
 	case *parser.FloatLiteral:
-		floatIndex := c.cp.AddFloat(float32(expr.Value))
-		bc.opLoadConstant(floatIndex)
+		bc.opLoadConstant(c.cp.AddFloat(float32(expr.Value)))
 	case *parser.NullLiteral:
 		bc.writeU1(op_const_null)
-	case *parser.BooleanLiteral:
-		if expr.Value {
-			bc.writeU1(op_iconst_1)
-		} else {
-			bc.writeU1(op_iconst_0)
-		}
-	case *parser.IntegerLiteral:
-		number := int32(expr.Value)
-		if number >= -128 && number < 128 {
-			bc.opBipush(byte(number))
-		} else {
-			intIndex := c.cp.AddInteger(int32(expr.Value))
-			bc.opLoadConstant(intIndex)
-		}
-	case *parser.Identifier:
-		index := c.getLocal(expr.Name)
-		switch expr.Variable.VarType {
-		case parser.TypeInt, parser.TypeBoolean:
-			bc.opLocal(op_iload_0, op_iload, index)
-		case parser.TypeFloat:
-			bc.opLocal(op_fload_0, op_fload, index)
-		default:
-			bc.opLocal(op_aload_0, op_aload, index)
-		}
 	default:
 		panic(fmt.Sprintf("Unhandled expression type: %T", expr))
 	}
 	return
 }
 
-func (c *Code) compileAssignmentExpression(expr parser.AssignmentExpression) (bc ByteCode) {
+func (c *Code) compileBooleanLiteral(expr *parser.BooleanLiteral) (bc ByteCode) {
+	if expr.Value {
+		bc.writeU1(op_iconst_1)
+	} else {
+		bc.writeU1(op_iconst_0)
+	}
+	return
+}
+
+func (c *Code) compileIntegerLiteral(expr *parser.IntegerLiteral) (bc ByteCode) {
+	number := int32(expr.Value)
+	if number >= -128 && number < 128 {
+		bc.opBipush(byte(number))
+	} else {
+		intIndex := c.cp.AddInteger(int32(expr.Value))
+		bc.opLoadConstant(intIndex)
+	}
+	return
+}
+
+func (c *Code) compileIdentifierExpression(expr *parser.Identifier) (bc ByteCode) {
+	index := c.getLocal(expr.Name)
+	switch expr.Variable.VarType {
+	case parser.TypeInt, parser.TypeBoolean:
+		bc.opLocal(op_iload_0, op_iload, index)
+	case parser.TypeFloat:
+		bc.opLocal(op_fload_0, op_fload, index)
+	default:
+		bc.opLocal(op_aload_0, op_aload, index)
+	}
+	return
+}
+
+func (c *Code) compileAssignmentExpression(expr *parser.AssignmentExpression) (bc ByteCode) {
 	bc.dump(c.compileExpression(expr.Right))
 	switch left := expr.Left.(type) {
 	case *parser.Identifier:
@@ -216,13 +231,13 @@ func (c *Code) compileAssignmentExpression(expr parser.AssignmentExpression) (bc
 	return
 }
 
-func (c *Code) compileUnaryExpression(expr parser.UnaryExpression) (bc ByteCode) {
+func (c *Code) compileUnaryExpression(expr *parser.UnaryExpression) (bc ByteCode) {
 	bc = c.compileExpression(expr.Value)
 	bc.dump(c.compileExpressionOperation(expr.TypeInfo))
 	return
 }
 
-func (c *Code) compileBinaryExpression(expr parser.BinaryExpression) (bc ByteCode) {
+func (c *Code) compileBinaryExpression(expr *parser.BinaryExpression) (bc ByteCode) {
 	bc = c.compileExpression(expr.Left)
 	if expr.TypeInfo.LeftTo != parser.Bop_none {
 		bc.dump(c.compileExpressionOperation(expr.TypeInfo.LeftTo))

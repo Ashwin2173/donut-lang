@@ -1,4 +1,5 @@
 function main(args []string) {
+    x := getString();
     print("Hello, World");
     return;
 }

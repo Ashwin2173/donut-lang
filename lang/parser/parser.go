@@ -91,8 +91,8 @@ func (p *Parser) scanFunctionDef() (*FunctionStatement, error) {
 		Name:       name.Raw,
 		Body:       *body,
 		Arguments:  arguments,
-		returnType: *returnType,
-		line:       name.Line,
+		ReturnType: *returnType,
+		Line:       name.Line,
 	}, nil
 }
 
@@ -379,7 +379,56 @@ func (p *Parser) scanUnary() (Expression, error) {
 }
 
 func (p *Parser) scanPostfix() (Expression, error) {
-	return p.scanPrimary()
+	expr, err := p.scanPrimary()
+	if err != nil {
+		return nil, err
+	}
+	for {
+		token, isEnd := p.tokens.peek()
+		if isEnd {
+			break
+		}
+		if token.Type == t_openParen {
+			p.tokens.next()
+			expr, err = p.finishCallExpression(expr)
+			if err != nil {
+				return nil, err
+			}
+		} else {
+			break
+		}
+	}
+	return expr, err
+}
+
+func (p *Parser) finishCallExpression(expr Expression) (Expression, error) {
+	arguments := []Expression{}
+	ftoken, isEnd := p.tokens.peek()
+	if isEnd || ftoken.Type == t_closeParen {
+		p.tokens.next()
+	} else {
+		for {
+			paramExpr, err := p.scanExpression()
+			if err != nil {
+				return nil, err
+			}
+			arguments = append(arguments, paramExpr)
+			token, isEnd := p.tokens.peek()
+			if !isEnd && token.Type == t_comma {
+				p.tokens.next()
+				continue
+			}
+			if _, err := p.expectToken(t_closeParen); err != nil {
+				return nil, err
+			}
+			break
+		}
+	}
+	return &CallExpression{
+		Callee:    expr,
+		Arguments: arguments,
+		Line:      ftoken.Line,
+	}, nil
 }
 
 func (p *Parser) scanPrimary() (Expression, error) {

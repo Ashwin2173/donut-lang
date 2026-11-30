@@ -3,7 +3,6 @@ package parser
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"donut/lang"
 )
@@ -62,22 +61,20 @@ func (a *Analyzer) initFunctionAnalyzer(fnStmt *FunctionStatement) error {
 	if err := a.validateFnArgs(fnStmt); err != nil {
 		return err
 	}
-	returnType := a.context.functionPointer.returnType
+	returnType := a.context.functionPointer.ReturnType
 	if expectedType, exists := a.typeRegister[returnType.Type]; exists {
 		a.context.functionReturnIndex = expectedType
-		fnStmt.FinalReturnType = parseType(returnType.Type, returnType.ArrayDepth)
 		return nil
 	}
 	return a.fail(
-		fmt.Sprintf("Unknown return Type '%s' for function '%s'", fnStmt.returnType.Type, fnStmt.Name),
-		fnStmt.line,
+		fmt.Sprintf("Unknown return Type '%s' for function '%s'", fnStmt.ReturnType.Type, fnStmt.Name),
+		fnStmt.Line,
 	)
 }
 
 func (a *Analyzer) validateFnArgs(fnStmt *FunctionStatement) error {
-	parsedArgs := make([]string, len(fnStmt.Arguments))
 	duplicates := make(map[string]struct{})
-	for i, arg := range fnStmt.Arguments {
+	for _, arg := range fnStmt.Arguments {
 		name := arg.Name.Name
 		line := arg.Name.line
 		if _, exists := duplicates[name]; exists {
@@ -88,9 +85,7 @@ func (a *Analyzer) validateFnArgs(fnStmt *FunctionStatement) error {
 		if _, exists := a.typeRegister[arg.Type.Type]; !exists {
 			return a.fail(fmt.Sprintf("Invalid Argument type for '%s' Argument", name), line)
 		}
-		parsedArgs[i] = parseType(arg.Type.Type, arg.Type.ArrayDepth)
 	}
-	fnStmt.FinalArguments = strings.Join(parsedArgs, "")
 	return nil
 }
 

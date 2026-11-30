@@ -16,13 +16,11 @@ type ExpressionStatement struct {
 }
 
 type FunctionStatement struct {
-	Name            string
-	Arguments       []ArgExpression
-	returnType      TypeExpression
-	FinalReturnType string
-	FinalArguments  string
-	Body            BlockStatement
-	line            uint
+	Name       string
+	Arguments  []ArgExpression
+	ReturnType TypeExpression
+	Body       BlockStatement
+	Line       uint
 }
 
 type ArgExpression struct {
@@ -122,11 +120,19 @@ type AssignmentExpression struct {
 	BinaryExpression
 }
 
+type CallExpression struct {
+	Callee        Expression
+	Arguments     []Expression
+	ArgumentsType []TypeExpression
+	Line          uint
+}
+
 func (Identifier) isExpression()           {}
 func (NullLiteral) isExpression()          {}
 func (FloatLiteral) isExpression()         {}
 func (StringLiteral) isExpression()        {}
 func (BooleanLiteral) isExpression()       {}
+func (CallExpression) isExpression()       {}
 func (IntegerLiteral) isExpression()       {}
 func (UnaryExpression) isExpression()      {}
 func (BinaryExpression) isExpression()     {}
