@@ -148,7 +148,8 @@ func (a *Analyzer) handleReturnStmt(stmt *ReturnStatement) error {
 		return err
 	}
 	stmt.ReturnType = exprType
-	if exprType != a.context.functionReturnType {
+	fnReturnType := a.context.functionReturnType
+	if exprType.Type != fnReturnType.Type || exprType.ArrayDepth != fnReturnType.ArrayDepth {
 		return a.fail("Incompatible return type value", stmt.line)
 	}
 	return nil
