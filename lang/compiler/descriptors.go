@@ -7,10 +7,10 @@ import (
 	"donut/lang/parser"
 )
 
-func parseType(rawType string, arrayDepth int) string {
+func parseType(rawType string, arrayDepth uint) string {
 	arrayNotation := ""
 	if arrayDepth > 0 {
-		arrayNotation = strings.Repeat("[", arrayDepth)
+		arrayNotation = strings.Repeat("[", int(arrayDepth))
 	}
 	switch rawType {
 	case parser.StringVoid:

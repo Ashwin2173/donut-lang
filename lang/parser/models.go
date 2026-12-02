@@ -30,7 +30,7 @@ type ArgExpression struct {
 
 type TypeExpression struct {
 	Type       string
-	ArrayDepth int
+	ArrayDepth uint
 }
 
 type BlockStatement struct {
@@ -40,7 +40,7 @@ type BlockStatement struct {
 
 type ReturnStatement struct {
 	Expression Expression
-	ReturnType TypeId
+	ReturnType SemanticType
 	line       uint
 }
 
@@ -81,7 +81,7 @@ type Identifier struct {
 }
 
 type Variable struct {
-	VarType TypeId
+	VarType SemanticType
 }
 
 type IntegerLiteral struct {

@@ -7,10 +7,17 @@ import (
 	"donut/lang"
 )
 
+type SemanticType struct {
+	Type       TypeId
+	ArrayDepth uint
+}
+
+var TypeDefault = SemanticType{TypeUnknown, 0}
+
 type Context struct {
-	variableStack       []map[string]*Variable
-	functionPointer     *FunctionStatement
-	functionReturnIndex TypeId
+	variableStack      []map[string]*Variable
+	functionPointer    *FunctionStatement
+	functionReturnType SemanticType
 }
 
 func NewContext(function *FunctionStatement) *Context {
@@ -63,7 +70,7 @@ func (a *Analyzer) initFunctionAnalyzer(fnStmt *FunctionStatement) error {
 	}
 	returnType := a.context.functionPointer.ReturnType
 	if expectedType, exists := a.typeRegister[returnType.Type]; exists {
-		a.context.functionReturnIndex = expectedType
+		a.context.functionReturnType = SemanticType{expectedType, uint(returnType.ArrayDepth)}
 		return nil
 	}
 	return a.fail(
@@ -104,9 +111,9 @@ func (a *Analyzer) handleStatement(stmt Statement) error {
 		err = a.handleIfStmt(stmt)
 	case *PrintStatement:
 		// test
-		var t TypeId
+		var t SemanticType
 		t, err = a.handleExpression(stmt.Expression)
-		switch t {
+		switch t.Type {
 		case TypeInt:
 			stmt.ResolvedArgs = "(I)V"
 		case TypeFloat:
@@ -141,7 +148,7 @@ func (a *Analyzer) handleReturnStmt(stmt *ReturnStatement) error {
 		return err
 	}
 	stmt.ReturnType = exprType
-	if exprType != a.context.functionReturnIndex {
+	if exprType != a.context.functionReturnType {
 		return a.fail("Incompatible return type value", stmt.line)
 	}
 	return nil
@@ -152,7 +159,7 @@ func (a *Analyzer) handleIfStmt(stmt *IfStatement) error {
 	if err != nil {
 		return err
 	}
-	if exprType != TypeBoolean {
+	if exprType.Type != TypeBoolean || exprType.ArrayDepth != 0 {
 		return a.fail("Required a boolean test expression for the if statement", stmt.line)
 	}
 	err = a.handleStatement(stmt.Consequent)
@@ -170,24 +177,24 @@ func (a *Analyzer) handleWhileStmt(stmt *WhileStatement) error {
 	if err != nil {
 		return err
 	}
-	if exprType != TypeBoolean {
+	if exprType.Type != TypeBoolean || exprType.ArrayDepth != 0 {
 		return a.fail("Required a boolean test expression for the while loop", stmt.line)
 	}
 	return a.handleStatement(stmt.Body)
 }
 
-func (a *Analyzer) handleExpression(expr Expression) (TypeId, error) {
+func (a *Analyzer) handleExpression(expr Expression) (SemanticType, error) {
 	switch expr := expr.(type) {
 	case *IntegerLiteral:
-		return TypeInt, nil
+		return SemanticType{TypeInt, 0}, nil
 	case *FloatLiteral:
-		return TypeFloat, nil
+		return SemanticType{TypeFloat, 0}, nil
 	case *StringLiteral:
-		return TypeString, nil
+		return SemanticType{TypeString, 0}, nil
 	case *BooleanLiteral:
-		return TypeBoolean, nil
+		return SemanticType{TypeBoolean, 0}, nil
 	case *NullLiteral:
-		return TypeVoid, nil
+		return SemanticType{TypeVoid, 0}, nil
 	case *UnaryExpression:
 		return a.handleUnaryExpression(expr)
 	case *BinaryExpression:
@@ -201,10 +208,10 @@ func (a *Analyzer) handleExpression(expr Expression) (TypeId, error) {
 	}
 }
 
-func (a *Analyzer) handleAssignmentExpression(expr *AssignmentExpression) (TypeId, error) {
+func (a *Analyzer) handleAssignmentExpression(expr *AssignmentExpression) (SemanticType, error) {
 	rightType, err := a.handleExpression(expr.Right)
 	if err != nil {
-		return TypeUnknown, err
+		return TypeDefault, err
 	}
 	switch expr.Left.(type) {
 	case *Identifier:
@@ -214,7 +221,7 @@ func (a *Analyzer) handleAssignmentExpression(expr *AssignmentExpression) (TypeI
 	}
 }
 
-func (a *Analyzer) handleVariableAssignment(expr *AssignmentExpression, rightType TypeId) (TypeId, error) {
+func (a *Analyzer) handleVariableAssignment(expr *AssignmentExpression, rightType SemanticType) (SemanticType, error) {
 	left := expr.Left.(*Identifier)
 	switch expr.binaryType {
 	case t_colonEqual: // new variable
@@ -227,10 +234,10 @@ func (a *Analyzer) handleVariableAssignment(expr *AssignmentExpression, rightTyp
 	case t_equal: // assignment to existing
 		leftType, err := a.getIdentifier(left)
 		if err != nil {
-			return TypeUnknown, err
+			return TypeDefault, err
 		}
 		if leftType != rightType {
-			return TypeUnknown, a.fail("Assignment type mismatch", expr.line)
+			return TypeDefault, a.fail("Assignment type mismatch", expr.line)
 		}
 		return leftType, nil
 	default:
@@ -238,39 +245,45 @@ func (a *Analyzer) handleVariableAssignment(expr *AssignmentExpression, rightTyp
 	}
 }
 
-func (a *Analyzer) handleUnaryExpression(expr *UnaryExpression) (TypeId, error) {
+func (a *Analyzer) handleUnaryExpression(expr *UnaryExpression) (SemanticType, error) {
 	right, err := a.handleExpression(expr.Value)
-	if err != nil {
-		return TypeUnknown, err
+	if right.ArrayDepth != 0 {
+		return TypeDefault, a.fail("Unary operation with array is invalid", expr.line)
 	}
-	key := UnaryTypeKey{expr.unaryType, right}
+	if err != nil {
+		return TypeDefault, err
+	}
+	key := UnaryTypeKey{expr.unaryType, right.Type}
 	result, exists := unaryRules[key]
 	if !exists {
-		return TypeUnknown, a.fail("Invalid Unary Expression", expr.line)
+		return TypeDefault, a.fail("Invalid Unary Expression", expr.line)
 	}
 	expr.TypeInfo = result
 	return right, nil
 }
 
-func (a *Analyzer) handleBinaryExpression(expr *BinaryExpression) (TypeId, error) {
+func (a *Analyzer) handleBinaryExpression(expr *BinaryExpression) (SemanticType, error) {
 	left, err := a.handleExpression(expr.Left)
 	if err != nil {
-		return TypeUnknown, err
+		return TypeDefault, err
 	}
 	right, err := a.handleExpression(expr.Right)
 	if err != nil {
-		return TypeUnknown, err
+		return TypeDefault, err
 	}
+	if left.ArrayDepth != 0 || right.ArrayDepth != 0 {
+		return TypeDefault, a.fail("Binary operation with array is invalid", expr.line)
+	} 
 	var exists bool
-	key := BinaryTypeKey{left, expr.binaryType, right}
+	key := BinaryTypeKey{left.Type, expr.binaryType, right.Type}
 	expr.TypeInfo, exists = binaryRules[key]
 	if !exists {
-		return TypeUnknown, a.fail("Invalid Binary Expression", expr.line)
+		return TypeDefault, a.fail("Invalid Binary Expression", expr.line)
 	}
-	return expr.TypeInfo.result, nil
+	return SemanticType{expr.TypeInfo.result, 0}, nil
 }
 
-func (a *Analyzer) getIdentifier(id *Identifier) (TypeId, error) {
+func (a *Analyzer) getIdentifier(id *Identifier) (SemanticType, error) {
 	var variable *Variable
 	for _, frame := range slices.Backward(a.context.variableStack) {
 		var exists bool
@@ -280,7 +293,7 @@ func (a *Analyzer) getIdentifier(id *Identifier) (TypeId, error) {
 		}
 	}
 	if variable == nil {
-		return TypeUnknown, a.fail(fmt.Sprintf("Undefined variable: %s", id.Name), id.line)
+		return TypeDefault, a.fail(fmt.Sprintf("Undefined variable: %s", id.Name), id.line)
 	}
 	id.Variable = variable
 	return variable.VarType, nil

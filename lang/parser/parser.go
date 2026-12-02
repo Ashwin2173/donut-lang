@@ -125,7 +125,7 @@ func (p *Parser) scanFunctionArguments() ([]ArgExpression, error) {
 }
 
 func (p *Parser) scanTypeExpression() (*TypeExpression, error) {
-	arrayDepth := 0
+	var arrayDepth uint = 0
 	for {
 		token, isEnd := p.tokens.next()
 		if isEnd {

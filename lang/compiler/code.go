@@ -109,7 +109,7 @@ func (c *Code) compileReturnStmt(stmt *parser.ReturnStatement) (bc ByteCode) {
 	if !isNull {
 		bc.dump(c.compileExpression(stmt.Expression))
 	}
-	switch stmt.ReturnType {
+	switch stmt.ReturnType.Type {
 	case parser.TypeBoolean, parser.TypeInt:
 		bc.writeU1(op_ireturn)
 	case parser.TypeFloat:
@@ -196,7 +196,7 @@ func (c *Code) compileIntegerLiteral(expr *parser.IntegerLiteral) (bc ByteCode) 
 
 func (c *Code) compileIdentifierExpression(expr *parser.Identifier) (bc ByteCode) {
 	index := c.getLocal(expr.Name)
-	switch expr.Variable.VarType {
+	switch expr.Variable.VarType.Type {
 	case parser.TypeInt, parser.TypeBoolean:
 		bc.opLocal(op_iload_0, op_iload, index)
 	case parser.TypeFloat:
@@ -217,7 +217,7 @@ func (c *Code) compileAssignmentExpression(expr *parser.AssignmentExpression) (b
 		} else {
 			index = c.getLocal(left.Name)
 		}
-		switch left.Variable.VarType {
+		switch left.Variable.VarType.Type {
 		case parser.TypeInt, parser.TypeBoolean:
 			bc.opLocal(op_istore_0, op_istore, index)
 		case parser.TypeFloat:
